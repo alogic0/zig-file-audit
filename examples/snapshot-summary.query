@@ -1,0 +1,1 @@
+{root, files: .totals.files, unique_inodes: .totals.unique_file_inodes, allocated_bytes: .totals.unique_allocated_bytes, allocated_gib: divide(.totals.unique_allocated_bytes,1073741824,6), hashes_recorded: .options.hash_files}

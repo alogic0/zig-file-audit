@@ -1,0 +1,1 @@
+{root, duplicate_paths, reclaimable_bytes, reclaimable_gib: divide(.reclaimable_bytes,1073741824,6)}

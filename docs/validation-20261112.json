@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "date": "2026-11-12",
+  "package_version": "0.1.0",
+  "zig_version": "0.17.0",
+  "target": "native x86_64 Linux",
+  "optimization": "Debug",
+  "build": "passed",
+  "unit_tests": { "passed": 16, "failed": 0 },
+  "format_check": "passed",
+  "json_query": {
+    "version": "0.30.0",
+    "revision": "002ac006b01700481af6621a305e508058e752aa",
+    "provider_modified": false
+  },
+  "live_audit": {
+    "root": "z_llvm/local-state/validations/compiler-behavior-completion-20261111/batch-01/exp-vector-v1",
+    "entries": 15,
+    "regular_files": 14,
+    "unique_file_inodes": 14,
+    "allocated_bytes": 67928064,
+    "du_allocated_bytes": 67928064,
+    "snapshot_verification": "passed",
+    "jqz_sorted_roundtrip_verification": "passed",
+    "snapshot_sha256": "fc50c7237427a1598bae41bb3a21e4573c42abb9b546d7fbcaf47fc13c2c2977",
+    "sorted_roundtrip_sha256": "ade82429b142c0a89341c22b1c3654d328135cd13d7b694715bfda2f4ff0fed8",
+    "duplicate_report_sha256": "ab6b46e4e757ff57c147f8647f7c5939d2f88354c0b0d4afdb3db3a7a3c524c4",
+    "duplicate_paths": 1,
+    "duplicate_allocated_bytes": 4096,
+    "duplicate_retain": "runtime-exp-fixed-v3.stdout",
+    "duplicate_replace": "runtime-exp-reference.stdout",
+    "duplicate_sha256": "f62599810f8d419d1be9470b56790105b8d9aa45944537555ef0b2e0a3367a49",
+    "coreutils_sha256_comparison": "both hashes match",
+    "files_deleted_or_linked": 0
+  },
+  "existing_cleanup_record_query": {
+    "completed_actions": 1938,
+    "reclaimed_allocated_bytes": 7830421504,
+    "caches": 41,
+    "duplicates": 1897,
+    "first_mtime_ns": 1794460216963232019,
+    "record_rewritten": false
+  },
+  "commands": [
+    "zig build --summary all",
+    "zig build test --summary all",
+    "zig fmt --check build.zig src",
+    "zig-file-audit scan ROOT --hash > SNAPSHOT.json",
+    "zig-file-audit duplicates ROOT > DUPLICATES.json",
+    "zig-file-audit verify SNAPSHOT.json",
+    "du -B1 -s ROOT",
+    "jqz -f examples/snapshot-summary.query SNAPSHOT.json",
+    "jqz -f examples/duplicate-summary.query DUPLICATES.json",
+    "jqz -S '.' SNAPSHOT.json > SORTED.json",
+    "zig-file-audit verify SORTED.json",
+    "jqz -f examples/cleanup-record.query CLEANUP_RECORD.json",
+    "sha256sum RETAIN_PATH REPLACE_PATH"
+  ],
+  "limits": "These checks establish the recorded local behavior, not a filesystem lock, atomic snapshot, cleanup authorization, cross-platform guarantee or performance comparison. Project-specific active-use and preservation checks remain in the cleanup caller."
+}

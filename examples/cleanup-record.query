@@ -1,0 +1,1 @@
+{completed_actions, reclaimed_allocated_bytes, caches: length(filter(.actions,.kind == "cache")), duplicates: length(filter(.actions,.kind == "dedup")), first_mtime_ns: .actions[0].info.mtime_ns}
