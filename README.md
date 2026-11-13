@@ -79,8 +79,12 @@ Serialize `snapshot.value` with `std.json.Stringify` and read it with
 `std.json.parseFromSlice(audit.Snapshot, ...)`. Typed integer fields preserve
 64-bit values; a JavaScript-number round trip does not. Metadata comparisons
 include ctime and link counts; intentional hardlink changes invalidate an old
-snapshot. `metadata.child`, `metadata.descriptor` and `metadata.hashFile` expose
-the underlying observation and guarded hashing operations.
+snapshot. `metadata.child`, `metadata.descriptor`, `metadata.hashFile` and
+`metadata.readFile` expose the underlying observations, guarded hashes and
+bounded reads. `readFile(allocator, io, dir, name, expected, max_bytes)` returns
+caller-owned bytes only when the regular file still matches the supplied
+metadata after reading. Hash those returned bytes when parsing control files,
+so a decision and its recorded hash describe the same version.
 
 ## Contracts
 

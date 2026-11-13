@@ -106,7 +106,7 @@ pub fn openRoot(io: Io, absolute: []const u8) !Io.Dir {
 /// Hash an exact observed regular file through a no-follow descriptor. Rejects
 /// replacement, metadata changes and non-regular files before or during reads.
 /// O_NONBLOCK prevents a replacement FIFO from blocking the open operation.
-pub fn hashFile(allocator: std.mem.Allocator, io: Io, dir: Io.Dir, name: []const u8, expected: Metadata) ![32]u8 {
+fn openObserved(allocator: std.mem.Allocator, io: Io, dir: Io.Dir, name: []const u8, expected: Metadata) !Io.File {
     try validateName(name);
     if (expected.kind != .file) return error.NotRegularFile;
     if (!expected.eql(try child(allocator, dir, name))) return error.FileChanged;
@@ -115,8 +115,31 @@ pub fn hashFile(allocator: std.mem.Allocator, io: Io, dir: Io.Dir, name: []const
     const fd = linux.openat(dir.handle, z, .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true, .NONBLOCK = true, .NOCTTY = true }, 0);
     try result(fd);
     const file: Io.File = .{ .handle = @intCast(fd), .flags = .{ .nonblocking = true } };
-    defer file.close(io);
+    errdefer file.close(io);
     if (!expected.eql(try descriptor(file.handle))) return error.FileChanged;
+    return file;
+}
+
+/// Read an exact observed regular file, up to max_bytes, without following
+/// symlinks or blocking on a replacement FIFO. The caller owns the bytes.
+/// Descriptor and pathname metadata must match before and after the read.
+pub fn readFile(allocator: std.mem.Allocator, io: Io, dir: Io.Dir, name: []const u8, expected: Metadata, max_bytes: usize) ![]u8 {
+    if (expected.kind != .file) return error.NotRegularFile;
+    if (expected.size > max_bytes) return error.FileTooLarge;
+    const file = try openObserved(allocator, io, dir, name, expected);
+    defer file.close(io);
+    var buffer: [65536]u8 = undefined;
+    var reader = file.readerStreaming(io, &buffer);
+    const bytes = try reader.interface.allocRemaining(allocator, .limited(max_bytes));
+    errdefer allocator.free(bytes);
+    if (bytes.len != expected.size or !expected.eql(try descriptor(file.handle)) or !expected.eql(try child(allocator, dir, name))) return error.FileChanged;
+    return bytes;
+}
+
+/// Hash an exact observed regular file through the same guarded descriptor.
+pub fn hashFile(allocator: std.mem.Allocator, io: Io, dir: Io.Dir, name: []const u8, expected: Metadata) ![32]u8 {
+    const file = try openObserved(allocator, io, dir, name, expected);
+    defer file.close(io);
     var buffer: [65536]u8 = undefined;
     var reader = file.readerStreaming(io, &buffer);
     var hash = std.crypto.hash.sha2.Sha256.init(.{});

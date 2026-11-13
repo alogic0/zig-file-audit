@@ -261,6 +261,65 @@ fn scanAndGroup(a: std.mem.Allocator, root: []const u8) !void {
     var found = try audit.findDuplicates(a, snapshot.value);
     defer found.deinit();
 }
+
+test "guarded reads return exact bytes including empty files and enforce limits" {
+    var tmp = t.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    for ([_][]const u8{ "", "abc\x00def" }) |data| {
+        try write(tmp.dir, "data", data);
+        const m = try audit.metadata.child(t.allocator, tmp.dir, "data");
+        const bytes = try audit.metadata.readFile(t.allocator, t.io, tmp.dir, "data", m, data.len);
+        defer t.allocator.free(bytes);
+        try t.expectEqualStrings(data, bytes);
+        if (data.len > 0) try t.expectError(error.FileTooLarge, audit.metadata.readFile(t.allocator, t.io, tmp.dir, "data", m, data.len - 1));
+    }
+}
+
+test "guarded reads reject stale files and replacement symlinks and FIFOs" {
+    var tmp = t.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try write(tmp.dir, "data", "old");
+    const before = try audit.metadata.child(t.allocator, tmp.dir, "data");
+    try write(tmp.dir, "data", "new");
+    try t.expectError(error.FileChanged, audit.metadata.readFile(t.allocator, t.io, tmp.dir, "data", before, 64));
+    try tmp.dir.deleteFile(t.io, "data");
+    try tmp.dir.symLink(t.io, "missing", "data", .{});
+    try t.expectError(error.FileChanged, audit.metadata.readFile(t.allocator, t.io, tmp.dir, "data", before, 64));
+    try t.expectError(error.NotRegularFile, audit.metadata.readFile(t.allocator, t.io, tmp.dir, "data", try audit.metadata.child(t.allocator, tmp.dir, "data"), 64));
+    try tmp.dir.deleteFile(t.io, "data");
+    try t.expectEqual(std.os.linux.E.SUCCESS, std.os.linux.errno(std.os.linux.mknodat(tmp.dir.handle, "data", 0o010600, 0)));
+    try t.expectError(error.FileChanged, audit.metadata.readFile(t.allocator, t.io, tmp.dir, "data", before, 64));
+    try t.expectError(error.NotRegularFile, audit.metadata.readFile(t.allocator, t.io, tmp.dir, "data", try audit.metadata.child(t.allocator, tmp.dir, "data"), 64));
+}
+
+test "guarded reads detect a same-size edit during the actual read" {
+    var tmp = t.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try write(tmp.dir, "data", "old");
+    const before = try audit.metadata.child(t.allocator, tmp.dir, "data");
+    const State = struct {
+        dir: Io.Dir,
+        changed: bool = false,
+        fn operate(userdata: ?*anyopaque, operation: Io.Operation) Io.Cancelable!Io.Operation.Result {
+            const self: *@This() = @ptrCast(@alignCast(userdata.?));
+            if (operation == .file_read_streaming and !self.changed) {
+                self.changed = true;
+                write(self.dir, "data", "new") catch return .{ .file_read_streaming = error.InputOutput };
+            }
+            return t.io.vtable.operate(t.io.userdata, operation);
+        }
+        fn close(_: ?*anyopaque, files: []const Io.File) void {
+            t.io.vtable.fileClose(t.io.userdata, files);
+        }
+    };
+    var state: State = .{ .dir = tmp.dir };
+    var vtable = t.io.vtable.*;
+    vtable.operate = State.operate;
+    vtable.fileClose = State.close;
+    const changed_io: Io = .{ .userdata = &state, .vtable = &vtable };
+    try t.expectError(error.FileChanged, audit.metadata.readFile(t.allocator, changed_io, tmp.dir, "data", before, 64));
+    try t.expect(state.changed);
+}
 test "allocation failures release snapshots reports and file descriptors" {
     var tmp = t.tmpDir(.{ .iterate = true });
     defer tmp.cleanup();
