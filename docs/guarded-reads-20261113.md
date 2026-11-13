@@ -14,3 +14,9 @@ failure and descriptor-leak tests still pass after sharing the guarded open.
 
 The caller must hash the returned bytes and revalidate observed metadata before
 acting. The operation does not lock writers or guarantee future immutability.
+
+Version 0.1.2 adds `metadata.mountId(fd)` for consumers that must reject bind
+mounts even when their device identifiers match. All 20 tests pass in Debug and
+ReleaseFast. The additional Linux test compares a directory with its file and
+checks that procfs has a different mount identity. A privileged bind-mount
+fixture was not run; the API exposes the kernel's `STATX_MNT_ID` directly.

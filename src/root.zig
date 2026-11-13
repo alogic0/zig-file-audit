@@ -1,5 +1,5 @@
 //! Read-only Linux file auditing. No deletion or hardlink mutation API.
-pub const version = "0.1.1";
+pub const version = "0.1.2";
 pub const Metadata = @import("metadata.zig").Metadata;
 pub const Kind = @import("metadata.zig").Kind;
 pub const metadata = @import("metadata.zig");

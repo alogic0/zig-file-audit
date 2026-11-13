@@ -275,6 +275,19 @@ test "guarded reads return exact bytes including empty files and enforce limits"
     }
 }
 
+test "mount identity agrees within a filesystem and distinguishes procfs" {
+    var tmp = t.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try write(tmp.dir, "data", "bytes");
+    const file = try tmp.dir.openFile(t.io, "data", .{});
+    defer file.close(t.io);
+    const id = try audit.metadata.mountId(tmp.dir.handle);
+    try t.expectEqual(id, try audit.metadata.mountId(file.handle));
+    var proc = try audit.metadata.openRoot(t.io, "/proc");
+    defer proc.close(t.io);
+    try t.expect(id != try audit.metadata.mountId(proc.handle));
+}
+
 test "guarded reads reject stale files and replacement symlinks and FIFOs" {
     var tmp = t.tmpDir(.{ .iterate = true });
     defer tmp.cleanup();

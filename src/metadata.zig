@@ -83,6 +83,16 @@ pub fn descriptor(fd: linux.fd_t) !Metadata {
     return statAt(fd, "", linux.AT.EMPTY_PATH | linux.AT.SYMLINK_NOFOLLOW);
 }
 
+/// Linux mount identity, including bind mounts on the same device. This is a
+/// current-namespace observation, not a persistent identifier across boots.
+pub fn mountId(fd: linux.fd_t) !u64 {
+    var st: linux.Statx = undefined;
+    const request: linux.STATX = .{ .MNT_ID = true };
+    try result(linux.statx(fd, "", linux.AT.EMPTY_PATH | linux.AT.SYMLINK_NOFOLLOW, request, &st));
+    if (!st.mask.MNT_ID) return error.IncompleteMetadata;
+    return st.mnt_id;
+}
+
 fn validateName(name: []const u8) !void {
     if (name.len == 0 or std.mem.eql(u8, name, ".") or std.mem.eql(u8, name, "..") or std.mem.indexOfAny(u8, name, "/\x00") != null) return error.InvalidName;
 }

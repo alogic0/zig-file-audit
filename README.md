@@ -85,6 +85,8 @@ bounded reads. `readFile(allocator, io, dir, name, expected, max_bytes)` returns
 caller-owned bytes only when the regular file still matches the supplied
 metadata after reading. Hash those returned bytes when parsing control files,
 so a decision and its recorded hash describe the same version.
+`metadata.mountId(fd)` distinguishes Linux mounts, including bind mounts sharing
+a device. It fails if the kernel does not supply the requested mount identity.
 
 ## Contracts
 
