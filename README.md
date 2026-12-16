@@ -1,6 +1,6 @@
 # zig-file-audit
 
-A small, read-only filesystem audit library and CLI for Zig 0.17.0 on Linux.
+A small, read-only filesystem audit library and CLI for Zig 0.17.1 on Linux.
 It supplies the file identities, directory inventories and duplicate accounting
 used by cleanup tooling. It has no dependencies outside Zig's standard library.
 
