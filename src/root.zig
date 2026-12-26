@@ -1,8 +1,14 @@
 //! Read-only Linux file auditing. No deletion or hardlink mutation API.
-pub const version = "0.1.2";
+pub const version = "0.2.0";
 pub const Metadata = @import("metadata.zig").Metadata;
 pub const Kind = @import("metadata.zig").Kind;
 pub const metadata = @import("metadata.zig");
+pub const walk = @import("walk.zig");
+pub const PrefixSuffix = walk.PrefixSuffix;
+pub const WalkFilter = walk.WalkFilter;
+pub const WalkMatch = walk.WalkMatch;
+pub const NoFollowStatCache = walk.NoFollowStatCache;
+pub const walkMatches = walk.walkMatches;
 pub const Options = @import("snapshot.zig").Options;
 pub const Entry = @import("snapshot.zig").Entry;
 pub const Snapshot = @import("snapshot.zig").Snapshot;

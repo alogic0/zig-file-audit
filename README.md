@@ -88,6 +88,38 @@ so a decision and its recorded hash describe the same version.
 `metadata.mountId(fd)` distinguishes Linux mounts, including bind mounts sharing
 a device. It fails if the kernel does not supply the requested mount identity.
 
+For multi-root file discovery and repeated no-follow metadata queries, the
+library also exposes `walkMatches` and `NoFollowStatCache`:
+
+```zig
+var arena = std.heap.ArenaAllocator.init(allocator);
+defer arena.deinit();
+
+const matches = try audit.walkMatches(allocator, arena.allocator(), io, root, .{
+    .exact = &.{"report.json"},
+    .suffixes = &.{".sha256"},
+    .prefix_suffixes = &.{.{ .prefix = "record-", .suffix = ".json" }},
+    .max_depth = 4,
+    .sibling_names = &.{ ".zig-cache", "zig-cache" },
+}, &.{ "docs", "runs" });
+
+var cache = try audit.NoFollowStatCache.initWithLimit(allocator, io, root, 64);
+defer cache.deinit();
+for (matches) |m| {
+    const meta = try cache.stat(m.path);
+    _ = .{ meta, m.dir_has_sibling };
+}
+```
+
+`walkMatches` walks multiple relative subtrees under an absolute root across up
+to 16 worker threads without following symlinks, skips missing roots (`ENOENT`),
+propagates non-`ENOENT` errors fail-closed, tracks optional sibling names in the
+matched file's directory (`dir_has_sibling`), and returns deterministically
+lexicographically sorted `WalkMatch` entries allocated in `arena`.
+`NoFollowStatCache` (`init`, `initWithLimit`, `openDirNoFollow`, `stat`,
+`deinit`) caches bounded component-by-component no-follow directory descriptors
+under an opened absolute root to avoid reopening shared prefixes.
+
 ## Contracts
 
 - Root and descendant directories are opened component by component without
